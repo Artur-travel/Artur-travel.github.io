@@ -198,7 +198,7 @@ section.block .wrap { padding-block: 64px; }
   border-style: dashed;
 }
 .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-button.shot { cursor: zoom-in; }
+button.shot { cursor: pointer; }
 .card-link { font-weight: 600; color: var(--accent); text-decoration: none; justify-self: start; }
 .card-link:hover { text-decoration: underline; }
 .hint { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
@@ -206,7 +206,7 @@ button.shot { cursor: zoom-in; }
 /* Просмотр скриншота */
 .lightbox {
   position: fixed; inset: 0; z-index: 100; background: rgba(10, 14, 12, .94);
-  display: grid; place-items: center; cursor: zoom-out; touch-action: pan-y;
+  display: grid; place-items: center; cursor: default; touch-action: pan-y;
   padding: max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 .lightbox figure { margin: 0; max-width: min(1200px, 100%); cursor: default; }
@@ -593,7 +593,7 @@ function showShots(list, start) {
   box.addEventListener("click", (e) => {
     if (e.target.closest(".lb-prev")) return go(-1);
     if (e.target.closest(".lb-next")) return go(1);
-    if (e.target.closest(".lb-close") || !e.target.closest("figure")) return shut();
+    if (e.target.closest(".lb-close")) return shut();
     if (e.target === img) go(1);
   });
   let x0 = null, y0 = 0;
