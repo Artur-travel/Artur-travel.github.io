@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Артур Касимов</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1F3D2C">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -201,12 +205,30 @@ button.shot { cursor: zoom-in; }
 
 /* Просмотр скриншота */
 .lightbox {
-  position: fixed; inset: 0; z-index: 100; background: var(--scrim);
-  display: grid; place-items: center; cursor: zoom-out;
+  position: fixed; inset: 0; z-index: 100; background: rgba(10, 14, 12, .94);
+  display: grid; place-items: center; cursor: zoom-out; touch-action: pan-y;
   padding: max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
-.lightbox img { max-width: 100%; max-height: 86vh; border-radius: 10px; }
+.lightbox figure { margin: 0; max-width: min(1200px, 100%); cursor: default; }
+.lightbox img { display: block; max-width: 100%; max-height: 82vh; margin: 0 auto; border-radius: 10px; user-select: none; -webkit-user-drag: none; }
 .lightbox p { color: #fff; margin: 12px 0 0; text-align: center; }
+.lightbox .lb-count { font-family: var(--f-mono); font-size: 12px; color: rgba(255,255,255,.65); margin-left: 10px; }
+.lb-btn {
+  position: fixed; z-index: 101; width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.25); background: rgba(20,28,23,.55); color: #fff;
+  font: 400 26px/1 var(--f-body); display: grid; place-items: center; cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.lb-btn:hover { background: rgba(61,107,79,.85); border-color: rgba(255,255,255,.5); }
+.lb-btn:focus-visible { outline: 2px solid #C9A85C; outline-offset: 2px; }
+.lb-prev { left: max(16px, env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); }
+.lb-next { right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); }
+.lb-close { right: max(16px, env(safe-area-inset-right, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); font-size: 22px; }
+@media (max-width: 640px) {
+  .lb-btn { width: 42px; height: 42px; }
+  .lb-prev, .lb-next { top: auto; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: none; }
+  .lightbox { padding-bottom: 80px; }
+}
 
 /* Контакты */
 .contacts { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -523,7 +545,11 @@ function renderProjects() {
     });
     card.addEventListener("click", (e) => {
       const shot = e.target.closest("button.shot");
-      if (shot) { showShot(shot.dataset.src, shot.dataset.caption); return; }
+      if (shot) {
+        const shots = [...card.querySelectorAll("button.shot")];
+        showShots(shots.map((b) => ({ src: b.dataset.src, caption: b.dataset.caption })), shots.indexOf(shot));
+        return;
+      }
       if (e.target.closest("a")) return;
       if (canHover.matches && card.classList.contains("open")) return;
       card.classList.contains("open") ? close(card) : open(card);
@@ -538,15 +564,50 @@ function renderProjects() {
   });
 }
 
-function showShot(src, caption) {
+function showShots(list, start) {
+  let i = Math.max(0, start);
+  const many = list.length > 1;
   const box = document.createElement("div");
   box.className = "lightbox";
-  box.innerHTML = `<figure style="margin:0"><img src="${esc(src)}" alt="${esc(caption)}"><p>${esc(caption)}</p></figure>`;
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  box.innerHTML = `
+    <figure><img alt=""><p><span class="lb-cap"></span>${many ? '<span class="lb-count"></span>' : ""}</p></figure>
+    <button class="lb-btn lb-close" type="button" aria-label="Закрыть">✕</button>
+    ${many ? `<button class="lb-btn lb-prev" type="button" aria-label="Предыдущее фото">‹</button>
+    <button class="lb-btn lb-next" type="button" aria-label="Следующее фото">›</button>` : ""}`;
+  const img = box.querySelector("img"), cap = box.querySelector(".lb-cap"), count = box.querySelector(".lb-count");
+  const show = () => {
+    const it = list[i];
+    img.src = it.src; img.alt = it.caption || ""; cap.textContent = it.caption || "";
+    if (count) count.textContent = `${i + 1} / ${list.length}`;
+    const next = list[(i + 1) % list.length]; if (next) new Image().src = next.src;
+  };
+  const go = (d) => { if (!many) return; i = (i + d + list.length) % list.length; show(); };
   const shut = () => { box.remove(); document.removeEventListener("keydown", onKey); };
-  const onKey = (e) => { if (e.key === "Escape") shut(); };
-  box.addEventListener("click", shut);
+  const onKey = (e) => {
+    if (e.key === "Escape") shut();
+    else if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+  };
+  box.addEventListener("click", (e) => {
+    if (e.target.closest(".lb-prev")) return go(-1);
+    if (e.target.closest(".lb-next")) return go(1);
+    if (e.target.closest(".lb-close") || !e.target.closest("figure")) return shut();
+    if (e.target === img) go(1);
+  });
+  let x0 = null, y0 = 0;
+  box.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  box.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
   document.addEventListener("keydown", onKey);
   document.body.appendChild(box);
+  show();
+  box.querySelector(many ? ".lb-next" : ".lb-close").focus({ preventScroll: true });
 }
 
 window.addEventListener("resize", () => { if (openCard) sizeCard(openCard); });
